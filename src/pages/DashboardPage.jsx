@@ -21,7 +21,6 @@ export default function DashboardPage({ onNavigate }) {
   const [loading, setLoading] = useState(true);
   const [warnings, setWarnings] = useState([]);
   const [data, setData] = useState({
-    dashboard: null,
     owners: [],
     users: [],
     facilities: [],
@@ -33,7 +32,6 @@ export default function DashboardPage({ onNavigate }) {
   async function loadAll() {
     setLoading(true);
     const results = await Promise.allSettled([
-      adminApi.getDashboard(),
       adminApi.listOwnerProfiles(),
       adminApi.listUserProfiles(),
       adminApi.listFacilities(),
@@ -43,7 +41,6 @@ export default function DashboardPage({ onNavigate }) {
     ]);
 
     const labels = [
-      'GET /owner/dashboard',
       'GET /owner-profiles',
       'GET /user-profiles',
       'GET /facilities',
@@ -60,13 +57,12 @@ export default function DashboardPage({ onNavigate }) {
     setWarnings(errs);
 
     setData({
-      dashboard: results[0].status === 'fulfilled' ? results[0].value?.data || null : null,
-      owners: results[1].status === 'fulfilled' ? unwrapList(results[1].value) : [],
-      users: results[2].status === 'fulfilled' ? unwrapList(results[2].value) : [],
-      facilities: results[3].status === 'fulfilled' ? unwrapList(results[3].value) : [],
-      fields: results[4].status === 'fulfilled' ? unwrapList(results[4].value) : [],
-      bookings: results[5].status === 'fulfilled' ? unwrapList(results[5].value) : [],
-      payments: results[6].status === 'fulfilled' ? unwrapList(results[6].value) : [],
+      owners: results[0].status === 'fulfilled' ? unwrapList(results[0].value) : [],
+      users: results[1].status === 'fulfilled' ? unwrapList(results[1].value) : [],
+      facilities: results[2].status === 'fulfilled' ? unwrapList(results[2].value) : [],
+      fields: results[3].status === 'fulfilled' ? unwrapList(results[3].value) : [],
+      bookings: results[4].status === 'fulfilled' ? unwrapList(results[4].value) : [],
+      payments: results[5].status === 'fulfilled' ? unwrapList(results[5].value) : [],
     });
     setLoading(false);
   }
@@ -88,18 +84,43 @@ export default function DashboardPage({ onNavigate }) {
       CANCELLED: 0,
     };
 
+    const todayKey = getVNDateKey(new Date());
+    let bookingsToday = 0;
+
     data.bookings.forEach((b) => {
       const s = String(pick(b, ['booking_status', 'status'], '')).toUpperCase();
       if (statusCount[s] !== undefined) statusCount[s] += 1;
+      const playKey = getVNDateKey(pick(b, ['start_at', 'created_at'], ''));
+      if (s !== 'CANCELLED' && playKey === todayKey) {
+        bookingsToday += 1;
+      }
     });
 
-    const paidPaymentsTotal = data.payments.reduce((acc, p) => {
-      const st = String(pick(p, ['payment_status', 'status'], 'PAID')).toUpperCase();
-      if (['PAID', 'COMPLETED', 'SUCCESS'].includes(st) || !p.payment_status) {
-        return acc + Number(pick(p, ['amount', 'total_amount'], 0));
-      }
-      return acc;
-    }, 0);
+    // Tính tuần hiện tại (Thứ 2 -> Chủ nhật) theo Asia/Ho_Chi_Minh
+    const nowParts = todayKey.split('-').map(Number);
+    const vnTodayDate = new Date(Date.UTC(nowParts[0], nowParts[1] - 1, nowParts[2]));
+    const jsDow = vnTodayDate.getUTCDay(); // 0=CN..6=T7
+    const mondayOffset = jsDow === 0 ? -6 : 1 - jsDow;
+    const weekStartDate = new Date(vnTodayDate.getTime() + mondayOffset * 86400000);
+    const weekEndDate = new Date(weekStartDate.getTime() + 6 * 86400000);
+    const weekStartKey = weekStartDate.toISOString().slice(0, 10);
+    const weekEndKey = weekEndDate.toISOString().slice(0, 10);
+
+    let paidTotal = 0;
+    let revenueToday = 0;
+    let revenueThisWeek = 0;
+
+    data.payments.forEach((p) => {
+      const st = String(pick(p, ['status', 'payment_status'], 'PENDING')).toUpperCase();
+      if (st !== 'PAID') return;
+      const amt = Number(pick(p, ['amount', 'total_amount'], 0));
+      if (!Number.isFinite(amt) || amt <= 0) return;
+
+      paidTotal += amt;
+      const pKey = getVNDateKey(pick(p, ['paid_at', 'created_at'], ''));
+      if (pKey === todayKey) revenueToday += amt;
+      if (pKey >= weekStartKey && pKey <= weekEndKey) revenueThisWeek += amt;
+    });
 
     // 7-day chart in Asia/Ho_Chi_Minh
     const days = [];
@@ -128,7 +149,10 @@ export default function DashboardPage({ onNavigate }) {
     return {
       pendingOwners,
       statusCount,
-      paidPaymentsTotal,
+      bookingsToday,
+      paidTotal,
+      revenueToday,
+      revenueThisWeek,
       days,
       maxRevenue,
       recentBookings: [...data.bookings].slice(0, 6),
@@ -136,14 +160,12 @@ export default function DashboardPage({ onNavigate }) {
     };
   }, [data]);
 
-  const dash = data.dashboard || {};
-
   return (
     <>
       <div className="toolbar">
         <div>
           <span style={{ fontSize: 13, color: '#64748b' }}>
-            Tổng hợp số liệu trực tiếp từ server Backend (múi giờ Asia/Ho_Chi_Minh)
+            Tổng hợp số liệu toàn hệ thống (múi giờ Asia/Ho_Chi_Minh, doanh thu từ payments PAID)
           </span>
         </div>
         <button type="button" className="btn btn-outline" onClick={loadAll} disabled={loading}>
@@ -174,7 +196,7 @@ export default function DashboardPage({ onNavigate }) {
         <StatCard
           label="Người dùng hệ thống"
           value={data.users.length}
-          sub={`Dashboard khách: ${dash.total_customers ?? '—'}`}
+          sub="Tổng hồ sơ user-profiles"
           icon={Users}
           tint="#1d4ed8"
           bg="#eff6ff"
@@ -189,16 +211,16 @@ export default function DashboardPage({ onNavigate }) {
         />
         <StatCard
           label="Đơn đặt hôm nay"
-          value={dash.bookings_today ?? stats.statusCount.PENDING}
+          value={stats.bookingsToday}
           sub={`Tổng ${data.bookings.length} đơn toàn hệ thống`}
           icon={CalendarCheck}
           tint="#0f766e"
           bg="#f0fdfa"
         />
         <StatCard
-          label="Doanh thu tuần (API)"
-          value={formatCurrency(dash.revenue_this_week ?? stats.paidPaymentsTotal)}
-          sub={`Hôm nay: ${formatCurrency(dash.revenue_today ?? 0)}`}
+          label="Doanh thu tuần (PAID)"
+          value={formatCurrency(stats.revenueThisWeek)}
+          sub={`Hôm nay: ${formatCurrency(stats.revenueToday)} · Tổng: ${formatCurrency(stats.paidTotal)}`}
           icon={CreditCard}
           tint="#059669"
           bg="#ecfdf5"
@@ -352,8 +374,8 @@ export default function DashboardPage({ onNavigate }) {
                           <strong>{formatCurrency(pick(p, ['amount', 'total_amount'], 0))}</strong>
                         </td>
                         <td>
-                          <Badge status={pick(p, ['payment_status', 'status'], 'PAID')}>
-                            {pick(p, ['payment_type', 'payment_method', 'payment_status'], 'PAID')}
+                          <Badge status={pick(p, ['status', 'payment_status'], 'PENDING')}>
+                            {pick(p, ['payment_type', 'payment_method', 'status'], 'PENDING')}
                           </Badge>
                         </td>
                       </tr>

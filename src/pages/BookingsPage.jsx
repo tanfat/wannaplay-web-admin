@@ -13,8 +13,7 @@ export default function BookingsPage() {
   const [search, setSearch] = useState('');
 
   const [confirmModal, setConfirmModal] = useState(null);
-  const [paymentStatus, setPaymentStatus] = useState('PAID');
-  const [depositAmount, setDepositAmount] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('PARTIALLY_PAID');
 
   const [cancelModal, setCancelModal] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -58,23 +57,15 @@ export default function BookingsPage() {
     });
   }, [bookings, statusFilter, search]);
 
-  function openConfirm(b) {
-    const total = Number(pick(b, ['total_amount', 'total_price'], 0));
-    const dep = Number(pick(b, ['deposit_amount'], 0)) || total || 100000;
+  function openConfirm(b, defaultPayStatus = 'PARTIALLY_PAID') {
     setConfirmModal(b);
-    setPaymentStatus('PAID');
-    setDepositAmount(String(dep));
+    setPaymentStatus(defaultPayStatus);
   }
 
   async function submitConfirm(e) {
     e.preventDefault();
     if (!confirmModal) return;
     const id = pick(confirmModal, ['booking_id', 'id']);
-    const amount = Number(depositAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Theo API, deposit_amount phải > 0 khi xác nhận booking.');
-      return;
-    }
     setSaving(true);
     setError('');
     setNotice('');
@@ -82,13 +73,16 @@ export default function BookingsPage() {
       await adminApi.updateBooking(id, {
         booking_status: 'CONFIRMED',
         payment_status: paymentStatus,
-        deposit_amount: amount,
       });
       setConfirmModal(null);
-      setNotice(`Đã xác nhận booking #${id}.`);
+      setNotice(`Đã xác nhận booking #${id} (${paymentStatus} · BANK_TRANSFER).`);
       await loadBookings();
     } catch (err) {
       setError(err.message);
+      if (err.status === 409) {
+        setConfirmModal(null);
+        await loadBookings();
+      }
     } finally {
       setSaving(false);
     }
@@ -236,9 +230,18 @@ export default function BookingsPage() {
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
-                              onClick={() => openConfirm(b)}
+                              onClick={() => openConfirm(b, 'PARTIALLY_PAID')}
                             >
                               <CheckCircle2 size={14} /> Xác nhận
+                            </button>
+                          )}
+                          {bStatus === 'CONFIRMED' && pStatus === 'PARTIALLY_PAID' && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => openConfirm(b, 'PAID')}
+                            >
+                              <CheckCircle2 size={14} /> Thu đủ
                             </button>
                           )}
                           {bStatus !== 'CANCELLED' && bStatus !== 'COMPLETED' && (
@@ -278,6 +281,11 @@ export default function BookingsPage() {
         onClose={() => setConfirmModal(null)}
       >
         <form onSubmit={submitConfirm}>
+          <div className="alert alert-info" style={{ marginBottom: 14 }}>
+            Xác nhận chuyển khoản thủ công (<code>BANK_TRANSFER</code>). Hệ thống tự tính tiền cọc 20%
+            nếu chọn <code>PARTIALLY_PAID</code>, hoặc đủ 100% nếu chọn <code>PAID</code> (không cần
+            nhập <code>deposit_amount</code>).
+          </div>
           <div className="field-group">
             <label className="field-label">Trạng thái thanh toán *</label>
             <select
@@ -285,18 +293,9 @@ export default function BookingsPage() {
               value={paymentStatus}
               onChange={(e) => setPaymentStatus(e.target.value)}
             >
-              <option value="PAID">PAID (Đã thanh toán đủ)</option>
-              <option value="PARTIALLY_PAID">PARTIALLY_PAID (Đã đặt cọc)</option>
+              <option value="PARTIALLY_PAID">PARTIALLY_PAID (Đã nhận cọc 20%)</option>
+              <option value="PAID">PAID (Đã thanh toán đủ 100%)</option>
             </select>
-          </div>
-          <div className="field-group">
-            <label className="field-label">Số tiền đã nhận / cọc (VNĐ, &gt; 0) *</label>
-            <input
-              type="number"
-              className="input"
-              value={depositAmount}
-              onChange={(e) => setDepositAmount(e.target.value)}
-            />
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-outline" onClick={() => setConfirmModal(null)}>

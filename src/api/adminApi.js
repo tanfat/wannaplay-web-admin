@@ -40,9 +40,19 @@ export const adminApi = {
   deleteFacility: (facilityId) =>
     apiRequest(`/facilities/${facilityId}`, { method: 'DELETE' }),
   listOperatingHours: () => apiRequest('/facility-operating-hours'),
+  createOperatingHour: (payload) =>
+    apiRequest('/facility-operating-hours/create', { method: 'POST', body: payload }),
+  updateOperatingHour: (id, payload) =>
+    apiRequest(`/facility-operating-hours/${id}`, { method: 'PUT', body: payload }),
+  deleteOperatingHour: (id) =>
+    apiRequest(`/facility-operating-hours/${id}`, { method: 'DELETE' }),
   listFacilityImages: () => apiRequest('/facility-images'),
   createFacilityImage: (payload) =>
     apiRequest('/facility-images/create', { method: 'POST', body: payload }),
+  updateFacilityImage: (id, payload) =>
+    apiRequest(`/facility-images/${id}`, { method: 'PUT', body: payload }),
+  deleteFacilityImage: (id) =>
+    apiRequest(`/facility-images/${id}`, { method: 'DELETE' }),
 
   // Fields & Sport types & Pricing
   listFields: (facilityId) =>
@@ -59,8 +69,33 @@ export const adminApi = {
     }),
   deleteField: (fieldId) =>
     apiRequest(`/fields/${fieldId}`, { method: 'DELETE' }),
-  listSportTypes: () => apiRequest('/sport-types'),
   listFieldPricing: () => apiRequest('/field-pricing'),
+  createFieldPricing: (payload) =>
+    apiRequest('/field-pricing/create', { method: 'POST', body: payload }),
+  updateFieldPricing: (id, payload) =>
+    apiRequest(`/field-pricing/${id}`, { method: 'PUT', body: payload }),
+  deleteFieldPricing: (id) =>
+    apiRequest(`/field-pricing/${id}`, { method: 'DELETE' }),
+
+  // Sport types
+  listSportTypes: () => apiRequest('/sport-types'),
+  getSportType: (id) => apiRequest(`/sport-types/${id}`),
+  createSportType: (payload) =>
+    apiRequest('/sport-types/create', { method: 'POST', body: payload }),
+  updateSportType: (id, payload) =>
+    apiRequest(`/sport-types/${id}`, { method: 'PUT', body: payload }),
+  deleteSportType: (id) =>
+    apiRequest(`/sport-types/${id}`, { method: 'DELETE' }),
+
+  // Roles
+  listRoles: () => apiRequest('/roles'),
+  getRole: (id) => apiRequest(`/roles/${id}`),
+  createRole: (payload) =>
+    apiRequest('/roles/create', { method: 'POST', body: payload }),
+  updateRole: (id, payload) =>
+    apiRequest(`/roles/${id}`, { method: 'PUT', body: payload }),
+  deleteRole: (id) =>
+    apiRequest(`/roles/${id}`, { method: 'DELETE' }),
 
   // Upload
   uploadImage: (file, purpose = 'facility') => {
@@ -78,11 +113,35 @@ export const adminApi = {
   deleteBooking: (bookingId) =>
     apiRequest(`/bookings/${bookingId}`, { method: 'DELETE' }),
 
-  // Payments
+  // Payments (ADMIN)
   listPayments: () => apiRequest('/payments'),
   getPayment: (paymentId) => apiRequest(`/payments/${paymentId}`),
   createPayment: (payload) =>
     apiRequest('/payments/create', { method: 'POST', body: payload }),
+  updatePayment: (paymentId, payload) =>
+    apiRequest(`/payments/${paymentId}`, { method: 'PUT', body: payload }),
+  deletePayment: (paymentId) =>
+    apiRequest(`/payments/${paymentId}`, { method: 'DELETE' }),
+
+  // Payment Transactions (ADMIN)
+  listPaymentTransactions: () => apiRequest('/payment-transactions'),
+  getPaymentTransaction: (id) => apiRequest(`/payment-transactions/${id}`),
+  createPaymentTransaction: (payload) =>
+    apiRequest('/payment-transactions/create', { method: 'POST', body: payload }),
+  updatePaymentTransaction: (id, payload) =>
+    apiRequest(`/payment-transactions/${id}`, { method: 'PUT', body: payload }),
+  deletePaymentTransaction: (id) =>
+    apiRequest(`/payment-transactions/${id}`, { method: 'DELETE' }),
+
+  // Reviews
+  listReviews: () => apiRequest('/reviews'),
+  getReview: (id) => apiRequest(`/reviews/${id}`),
+  createReview: (payload) =>
+    apiRequest('/reviews/create', { method: 'POST', body: payload }),
+  updateReview: (id, payload) =>
+    apiRequest(`/reviews/${id}`, { method: 'PUT', body: payload }),
+  deleteReview: (id) =>
+    apiRequest(`/reviews/${id}`, { method: 'DELETE' }),
 
   // Notifications
   listNotifications: (readFilter = 'all') => {

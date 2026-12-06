@@ -7,6 +7,8 @@ import {
   LayoutDashboard,
   LogOut,
   Settings2,
+  Star,
+  Tags,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -21,12 +23,14 @@ import {
 } from './api/client';
 import { Modal } from './components/Ui';
 import BookingsPage from './pages/BookingsPage';
+import CatalogPage from './pages/CatalogPage';
 import DashboardPage from './pages/DashboardPage';
 import FacilitiesPage from './pages/FacilitiesPage';
 import LoginPage from './pages/LoginPage';
 import NotificationsPage from './pages/NotificationsPage';
 import OwnerProfilesPage from './pages/OwnerProfilesPage';
 import PaymentsPage from './pages/PaymentsPage';
+import ReviewsPage from './pages/ReviewsPage';
 import UsersPage from './pages/UsersPage';
 
 const NAV_ITEMS = [
@@ -35,7 +39,9 @@ const NAV_ITEMS = [
   { id: 'users', label: 'Người dùng', desc: 'Quản lý user-profiles trên hệ thống', icon: Users },
   { id: 'facilities', label: 'Cơ sở & Sân', desc: 'Cơ sở thể thao, sân con và trạng thái', icon: Building2 },
   { id: 'bookings', label: 'Đặt sân', desc: 'Theo dõi, xác nhận, hủy hoặc xóa đơn', icon: CalendarCheck },
-  { id: 'payments', label: 'Thanh toán', desc: 'Lịch sử và ghi nhận giao dịch payment', icon: CreditCard },
+  { id: 'payments', label: 'Thanh toán & Giao dịch', desc: 'Quản lý payments và payment-transactions', icon: CreditCard },
+  { id: 'reviews', label: 'Đánh giá', desc: 'Quản lý đánh giá cơ sở (/reviews)', icon: Star },
+  { id: 'catalog', label: 'Thể thao & Roles', desc: 'Quản lý sport-types và roles hệ thống', icon: Tags },
   { id: 'notifications', label: 'Thông báo', desc: 'Gửi thông báo SYSTEM tới người dùng', icon: Bell },
 ];
 
@@ -93,6 +99,10 @@ export default function App() {
         return <BookingsPage />;
       case 'payments':
         return <PaymentsPage />;
+      case 'reviews':
+        return <ReviewsPage />;
+      case 'catalog':
+        return <CatalogPage />;
       case 'notifications':
         return <NotificationsPage />;
       default:
