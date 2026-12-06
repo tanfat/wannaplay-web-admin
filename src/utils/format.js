@@ -64,8 +64,47 @@ export function unwrapList(res) {
   if (!res) return [];
   if (Array.isArray(res)) return res;
   if (Array.isArray(res.data)) return res.data;
-  if (res.data && Array.isArray(res.data.items)) return res.data.items;
+  if (res.data && typeof res.data === 'object') {
+    const preferredKeys = [
+      'items',
+      'rows',
+      'list',
+      'records',
+      'data',
+      'users',
+      'profiles',
+      'user_profiles',
+      'userProfiles',
+      'owner_profiles',
+      'ownerProfiles',
+      'facilities',
+      'fields',
+      'bookings',
+      'payments',
+      'notifications',
+    ];
+    for (const k of preferredKeys) {
+      if (Array.isArray(res.data[k])) return res.data[k];
+    }
+    for (const val of Object.values(res.data)) {
+      if (Array.isArray(val)) return val;
+    }
+  }
+  if (typeof res === 'object') {
+    for (const val of Object.values(res)) {
+      if (Array.isArray(val)) return val;
+    }
+  }
   return [];
+}
+
+export function flattenUserFields(item) {
+  if (!item || typeof item !== 'object') return {};
+  const nested = item.user || item.User || item.account || item.profile || {};
+  return {
+    ...nested,
+    ...item,
+  };
 }
 
 export function statusBadgeVariant(status) {

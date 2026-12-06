@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Eye, Plus, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { adminApi } from '../api/adminApi';
 import { Badge, Modal } from '../components/Ui';
-import { formatDateTimeVN, pick, unwrapList } from '../utils/format';
+import { flattenUserFields, formatDateTimeVN, pick, unwrapList } from '../utils/format';
 
 export default function OwnerProfilesPage() {
   const [owners, setOwners] = useState([]);
+  const [rawResponse, setRawResponse] = useState(null);
+  const [showRaw, setShowRaw] = useState(false);
   const [usersMap, setUsersMap] = useState(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,11 +31,13 @@ export default function OwnerProfilesPage() {
       if (ownersRes.status === 'rejected') {
         throw ownersRes.reason;
       }
-      setOwners(unwrapList(ownersRes.value));
+      setRawResponse(ownersRes.value);
+      setOwners(unwrapList(ownersRes.value).map(flattenUserFields));
 
       const map = new Map();
       if (usersRes.status === 'fulfilled') {
-        unwrapList(usersRes.value).forEach((u) => {
+        unwrapList(usersRes.value).forEach((raw) => {
+          const u = flattenUserFields(raw);
           const uid = String(pick(u, ['user_id', 'id'], ''));
           if (uid) map.set(uid, u);
         });
@@ -167,6 +171,9 @@ export default function OwnerProfilesPage() {
           />
         </div>
         <div className="toolbar-group">
+          <button type="button" className="btn btn-outline" onClick={() => setShowRaw((v) => !v)}>
+            {showRaw ? 'Ẩn JSON API' : 'Xem JSON API'}
+          </button>
           <button type="button" className="btn btn-outline" onClick={loadData} disabled={loading}>
             <RefreshCw size={15} /> Làm mới
           </button>
@@ -178,6 +185,16 @@ export default function OwnerProfilesPage() {
 
       {error && <div className="alert alert-error">{error}</div>}
       {notice && <div className="alert alert-success">{notice}</div>}
+      {showRaw && rawResponse && (
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title">Phản hồi thô từ GET /owner-profiles</h3>
+          </div>
+          <pre style={{ margin: 0, fontSize: 12, overflowX: 'auto', background: '#f8fafc', padding: 12, borderRadius: 8 }}>
+            {JSON.stringify(rawResponse, null, 2)}
+          </pre>
+        </div>
+      )}
 
       <div className="card">
         <div className="table-wrap">

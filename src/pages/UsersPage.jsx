@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { adminApi } from '../api/adminApi';
 import { Modal } from '../components/Ui';
-import { pick, unwrapList } from '../utils/format';
+import { flattenUserFields, pick, unwrapList } from '../utils/format';
 
 export default function UsersPage() {
   const [users, setUsers] = useState([]);
+  const [rawResponse, setRawResponse] = useState(null);
+  const [showRaw, setShowRaw] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -19,7 +21,8 @@ export default function UsersPage() {
     setError('');
     try {
       const res = await adminApi.listUserProfiles();
-      setUsers(unwrapList(res));
+      setRawResponse(res);
+      setUsers(unwrapList(res).map(flattenUserFields));
     } catch (err) {
       setError(err.message || 'Không tải được danh sách người dùng.');
     } finally {
@@ -112,6 +115,9 @@ export default function UsersPage() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <div className="toolbar-group">
+          <button type="button" className="btn btn-outline" onClick={() => setShowRaw((v) => !v)}>
+            {showRaw ? 'Ẩn JSON API' : 'Xem JSON API'}
+          </button>
           <button type="button" className="btn btn-outline" onClick={loadUsers} disabled={loading}>
             <RefreshCw size={15} /> Làm mới
           </button>
@@ -123,6 +129,16 @@ export default function UsersPage() {
 
       {error && <div className="alert alert-error">{error}</div>}
       {notice && <div className="alert alert-success">{notice}</div>}
+      {showRaw && rawResponse && (
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title">Phản hồi thô từ GET /user-profiles</h3>
+          </div>
+          <pre style={{ margin: 0, fontSize: 12, overflowX: 'auto', background: '#f8fafc', padding: 12, borderRadius: 8 }}>
+            {JSON.stringify(rawResponse, null, 2)}
+          </pre>
+        </div>
+      )}
 
       <div className="card">
         <div className="table-wrap">
