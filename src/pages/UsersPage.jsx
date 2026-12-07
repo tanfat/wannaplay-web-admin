@@ -38,7 +38,7 @@ export default function UsersPage() {
     const q = search.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) =>
-      [u.user_id, u.user_name, u.email, u.phone_number, u.date_of_birth]
+      [u.user_id, u.id, u.user_name, u.email, u.phone_number, u.date_of_birth]
         .join(' ')
         .toLowerCase()
         .includes(q)
@@ -53,7 +53,7 @@ export default function UsersPage() {
   function openEdit(u) {
     setModalMode('edit');
     setForm({
-      user_id: String(pick(u, ['user_id', 'id'], '')),
+      user_id: String(pick(u, ['user_id', 'player_user_id', 'id'], '')),
       avatar_url: u.avatar_url || '',
       date_of_birth: u.date_of_birth ? String(u.date_of_birth).slice(0, 10) : '',
     });
@@ -90,7 +90,7 @@ export default function UsersPage() {
   }
 
   async function handleDelete(u) {
-    const uid = pick(u, ['user_id', 'id']);
+    const uid = pick(u, ['user_id', 'player_user_id', 'id']);
     if (!uid) return;
     if (!window.confirm(`Xóa hồ sơ người dùng #${uid}?`)) return;
     setError('');
@@ -168,7 +168,7 @@ export default function UsersPage() {
                 </tr>
               ) : (
                 filtered.map((u, idx) => {
-                  const uid = pick(u, ['user_id', 'id'], idx);
+                  const uid = pick(u, ['user_id', 'player_user_id', 'id'], idx);
                   return (
                     <tr key={uid}>
                       <td>#{uid}</td>

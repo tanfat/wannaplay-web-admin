@@ -160,4 +160,18 @@ export const adminApi = {
     apiRequest('/notifications/create', { method: 'POST', body: payload }),
   deleteNotification: (id) =>
     apiRequest(`/notifications/${id}`, { method: 'DELETE' }),
+
+  // Owner Wallet & Withdrawals (ADMIN)
+  listWithdrawals: ({ status, ownerUserId } = {}) => {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.set('status', status);
+    if (ownerUserId) params.set('owner_user_id', String(ownerUserId).trim());
+    const qs = params.toString();
+    return apiRequest(`/owner/withdrawals${qs ? `?${qs}` : ''}`);
+  },
+  processWithdrawal: (withdrawalId, payload) =>
+    apiRequest(`/owner/withdrawals/${withdrawalId}`, {
+      method: 'PUT',
+      body: payload,
+    }),
 };

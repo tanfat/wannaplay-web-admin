@@ -11,6 +11,7 @@ import {
   Tags,
   UserCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import {
   clearSession,
@@ -32,6 +33,7 @@ import OwnerProfilesPage from './pages/OwnerProfilesPage';
 import PaymentsPage from './pages/PaymentsPage';
 import ReviewsPage from './pages/ReviewsPage';
 import UsersPage from './pages/UsersPage';
+import WithdrawalsPage from './pages/WithdrawalsPage';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tổng quan', desc: 'Dashboard & thống kê toàn hệ thống', icon: LayoutDashboard },
@@ -40,6 +42,7 @@ const NAV_ITEMS = [
   { id: 'facilities', label: 'Cơ sở & Sân', desc: 'Cơ sở thể thao, sân con và trạng thái', icon: Building2 },
   { id: 'bookings', label: 'Đặt sân', desc: 'Theo dõi, xác nhận, hủy hoặc xóa đơn', icon: CalendarCheck },
   { id: 'payments', label: 'Thanh toán & Giao dịch', desc: 'Quản lý payments và payment-transactions', icon: CreditCard },
+  { id: 'withdrawals', label: 'Rút tiền chủ sân', desc: 'Duyệt / từ chối yêu cầu rút tiền (/owner/withdrawals)', icon: Wallet },
   { id: 'reviews', label: 'Đánh giá', desc: 'Quản lý đánh giá cơ sở (/reviews)', icon: Star },
   { id: 'catalog', label: 'Thể thao & Roles', desc: 'Quản lý sport-types và roles hệ thống', icon: Tags },
   { id: 'notifications', label: 'Thông báo', desc: 'Gửi thông báo SYSTEM tới người dùng', icon: Bell },
@@ -99,6 +102,8 @@ export default function App() {
         return <BookingsPage />;
       case 'payments':
         return <PaymentsPage />;
+      case 'withdrawals':
+        return <WithdrawalsPage />;
       case 'reviews':
         return <ReviewsPage />;
       case 'catalog':

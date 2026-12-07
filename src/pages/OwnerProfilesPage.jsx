@@ -38,7 +38,7 @@ export default function OwnerProfilesPage() {
       if (usersRes.status === 'fulfilled') {
         unwrapList(usersRes.value).forEach((raw) => {
           const u = flattenUserFields(raw);
-          const uid = String(pick(u, ['user_id', 'id'], ''));
+          const uid = String(pick(u, ['user_id', 'player_user_id', 'id'], ''));
           if (uid) map.set(uid, u);
         });
       }
@@ -60,7 +60,7 @@ export default function OwnerProfilesPage() {
       const st = String(o.business_registration_status || 'PENDING').toUpperCase();
       if (statusFilter !== 'ALL' && st !== statusFilter) return false;
       if (!q) return true;
-      const uid = String(pick(o, ['user_id', 'id'], ''));
+      const uid = String(pick(o, ['user_id', 'owner_user_id', 'owner_id', 'id'], ''));
       const user = usersMap.get(uid) || {};
       const hay = [
         uid,
@@ -78,7 +78,7 @@ export default function OwnerProfilesPage() {
   }, [owners, usersMap, statusFilter, search]);
 
   async function handleUpdateStatus(owner, nextStatus) {
-    const uid = pick(owner, ['user_id', 'id']);
+    const uid = pick(owner, ['user_id', 'owner_user_id', 'owner_id', 'id']);
     if (!uid) return;
     if (!window.confirm(`Cập nhật hồ sơ chủ sân #${uid} sang trạng thái ${nextStatus}?`)) {
       return;
@@ -95,7 +95,7 @@ export default function OwnerProfilesPage() {
   }
 
   async function handleDelete(owner) {
-    const uid = pick(owner, ['user_id', 'id']);
+    const uid = pick(owner, ['user_id', 'owner_user_id', 'owner_id', 'id']);
     if (!uid) return;
     if (!window.confirm(`Xóa hồ sơ chủ sân #${uid}? Thao tác này không thể hoàn tác.`)) {
       return;
@@ -112,7 +112,7 @@ export default function OwnerProfilesPage() {
   }
 
   async function handleViewDetail(owner) {
-    const uid = pick(owner, ['user_id', 'id']);
+    const uid = pick(owner, ['user_id', 'owner_user_id', 'owner_id', 'id']);
     if (!uid) return;
     try {
       const res = await adminApi.getOwnerProfile(uid);
@@ -224,7 +224,7 @@ export default function OwnerProfilesPage() {
                 </tr>
               ) : (
                 filtered.map((o, idx) => {
-                  const uid = String(pick(o, ['user_id', 'id'], idx));
+                  const uid = String(pick(o, ['user_id', 'owner_user_id', 'owner_id', 'id'], idx));
                   const user = usersMap.get(uid) || {};
                   const status = String(o.business_registration_status || 'PENDING').toUpperCase();
                   return (
@@ -324,11 +324,23 @@ export default function OwnerProfilesPage() {
             <label className="field-label">User ID *</label>
             <input
               type="text"
+              list="owner-create-users-datalist"
               className="input"
-              placeholder="Ví dụ: 1"
+              placeholder="Ví dụ: 1 hoặc chọn từ danh sách user"
               value={formUserId}
               onChange={(e) => setFormUserId(e.target.value)}
             />
+            <datalist id="owner-create-users-datalist">
+              {Array.from(usersMap.values()).map((u) => {
+                const uid = String(pick(u, ['user_id', 'player_user_id', 'id'], ''));
+                if (!uid) return null;
+                return (
+                  <option key={uid} value={uid}>
+                    {u.user_name || u.email || `User #${uid}`}
+                  </option>
+                );
+              })}
+            </datalist>
           </div>
           <div className="field-group">
             <label className="field-label">Trạng thái ban đầu</label>

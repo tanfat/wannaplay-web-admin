@@ -6,6 +6,7 @@ import {
   RefreshCw,
   UserCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { adminApi } from '../api/adminApi';
 import { Badge, StatCard } from '../components/Ui';
@@ -27,6 +28,7 @@ export default function DashboardPage({ onNavigate }) {
     fields: [],
     bookings: [],
     payments: [],
+    withdrawals: [],
   });
 
   async function loadAll() {
@@ -38,6 +40,7 @@ export default function DashboardPage({ onNavigate }) {
       adminApi.listFields(),
       adminApi.listBookings(),
       adminApi.listPayments(),
+      adminApi.listWithdrawals(),
     ]);
 
     const labels = [
@@ -47,6 +50,7 @@ export default function DashboardPage({ onNavigate }) {
       'GET /fields',
       'GET /bookings',
       'GET /payments',
+      'GET /owner/withdrawals',
     ];
     const errs = [];
     results.forEach((res, idx) => {
@@ -63,6 +67,7 @@ export default function DashboardPage({ onNavigate }) {
       fields: results[3].status === 'fulfilled' ? unwrapList(results[3].value) : [],
       bookings: results[4].status === 'fulfilled' ? unwrapList(results[4].value) : [],
       payments: results[5].status === 'fulfilled' ? unwrapList(results[5].value) : [],
+      withdrawals: results[6].status === 'fulfilled' ? unwrapList(results[6].value) : [],
     });
     setLoading(false);
   }
@@ -75,6 +80,14 @@ export default function DashboardPage({ onNavigate }) {
     const pendingOwners = data.owners.filter(
       (o) => String(o.business_registration_status || '').toUpperCase() === 'PENDING'
     ).length;
+
+    const pendingWithdrawals = data.withdrawals.filter(
+      (w) => String(w.status || '').toUpperCase() === 'PENDING'
+    );
+    const pendingWithdrawalAmount = pendingWithdrawals.reduce(
+      (sum, w) => sum + Number(w.amount || 0),
+      0
+    );
 
     const statusCount = {
       PENDING: 0,
@@ -155,6 +168,8 @@ export default function DashboardPage({ onNavigate }) {
       revenueThisWeek,
       days,
       maxRevenue,
+      pendingWithdrawalsCount: pendingWithdrawals.length,
+      pendingWithdrawalAmount,
       recentBookings: [...data.bookings].slice(0, 6),
       recentPayments: [...data.payments].slice(0, 6),
     };
@@ -224,6 +239,14 @@ export default function DashboardPage({ onNavigate }) {
           icon={CreditCard}
           tint="#059669"
           bg="#ecfdf5"
+        />
+        <StatCard
+          label="Rút tiền chờ duyệt"
+          value={stats.pendingWithdrawalsCount}
+          sub={`Chờ chi: ${formatCurrency(stats.pendingWithdrawalAmount)} · Tổng ${data.withdrawals.length} yêu cầu`}
+          icon={Wallet}
+          tint="#7c3aed"
+          bg="#f5f3ff"
         />
       </div>
 
