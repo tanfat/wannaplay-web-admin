@@ -34,8 +34,8 @@ export default function DashboardPage({ onNavigate }) {
   async function loadAll() {
     setLoading(true);
     const results = await Promise.allSettled([
-      adminApi.listOwnerProfiles(),
-      adminApi.listUserProfiles(),
+      adminApi.listUsers({ role: 'OWNER' }),
+      adminApi.listUsers(),
       adminApi.listFacilities(),
       adminApi.listFields(),
       adminApi.listBookings(),
@@ -44,8 +44,8 @@ export default function DashboardPage({ onNavigate }) {
     ]);
 
     const labels = [
-      'GET /owner-profiles',
-      'GET /user-profiles',
+      'GET /users?role=OWNER',
+      'GET /users',
       'GET /facilities',
       'GET /fields',
       'GET /bookings',
@@ -77,9 +77,10 @@ export default function DashboardPage({ onNavigate }) {
   }, []);
 
   const stats = useMemo(() => {
-    const pendingOwners = data.owners.filter(
-      (o) => String(o.business_registration_status || '').toUpperCase() === 'PENDING'
-    ).length;
+    const pendingOwners = data.owners.filter((o) => {
+      const st = String(o.business_registration_status || '').toUpperCase();
+      return !st || st === 'PENDING';
+    }).length;
 
     const pendingWithdrawals = data.withdrawals.filter(
       (w) => String(w.status || '').toUpperCase() === 'PENDING'
@@ -203,7 +204,7 @@ export default function DashboardPage({ onNavigate }) {
         <StatCard
           label="Chủ sân chờ duyệt"
           value={stats.pendingOwners}
-          sub={`Tổng ${data.owners.length} hồ sơ chủ sân`}
+          sub={`Tổng ${data.owners.length} tài khoản chủ sân`}
           icon={UserCheck}
           tint="#b45309"
           bg="#fffbeb"
@@ -211,7 +212,7 @@ export default function DashboardPage({ onNavigate }) {
         <StatCard
           label="Người dùng hệ thống"
           value={data.users.length}
-          sub="Tổng hồ sơ user-profiles"
+          sub="Tổng tài khoản (PLAYER / OWNER / ADMIN)"
           icon={Users}
           tint="#1d4ed8"
           bg="#eff6ff"

@@ -10,6 +10,17 @@ export const adminApi = {
 
   getDashboard: () => apiRequest('/owner/dashboard'),
 
+  // Users (ADMIN)
+  listUsers: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.role) qs.set('role', params.role);
+    if (params.account_status) qs.set('account_status', params.account_status);
+    if (params.search) qs.set('search', params.search);
+    const query = qs.toString();
+    return apiRequest(query ? `/users?${query}` : '/users');
+  },
+  getUser: (userId) => apiRequest(`/users/${userId}`),
+
   // Owner profiles (Duyệt chủ sân)
   listOwnerProfiles: () => apiRequest('/owner-profiles'),
   getOwnerProfile: (userId) => apiRequest(`/owner-profiles/${userId}`),

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { adminApi } from '../api/adminApi';
-import { Modal } from '../components/Ui';
+import { Badge, Modal } from '../components/Ui';
 import { flattenUserFields, pick, unwrapList } from '../utils/format';
 
 export default function UsersPage() {
@@ -11,6 +11,7 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [modalMode, setModalMode] = useState(null); // 'create' | 'edit'
   const [form, setForm] = useState({ user_id: '', avatar_url: '', date_of_birth: '' });
@@ -20,7 +21,7 @@ export default function UsersPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await adminApi.listUserProfiles();
+      const res = await adminApi.listUsers();
       setRawResponse(res);
       setUsers(unwrapList(res).map(flattenUserFields));
     } catch (err) {
@@ -36,14 +37,28 @@ export default function UsersPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) =>
-      [u.user_id, u.id, u.user_name, u.email, u.phone_number, u.date_of_birth]
+    return users.filter((u) => {
+      const roles = Array.isArray(u.roles)
+        ? u.roles.map((r) => String(r).toUpperCase())
+        : u.role
+          ? [String(u.role).toUpperCase()]
+          : [];
+      if (roleFilter !== 'ALL' && !roles.includes(roleFilter)) return false;
+      if (!q) return true;
+      return [
+        u.user_id,
+        u.id,
+        u.user_name,
+        u.email,
+        u.phone_number,
+        u.date_of_birth,
+        roles.join(' '),
+      ]
         .join(' ')
         .toLowerCase()
-        .includes(q)
-    );
-  }, [users, search]);
+        .includes(q);
+    });
+  }, [users, roleFilter, search]);
 
   function openCreate() {
     setModalMode('create');
@@ -74,10 +89,19 @@ export default function UsersPage() {
         });
         setNotice(`Đã tạo hồ sơ cho user #${form.user_id}.`);
       } else {
-        await adminApi.updateUserProfile(form.user_id, {
+        const body = {
           avatar_url: form.avatar_url.trim() || null,
           date_of_birth: form.date_of_birth.trim() || null,
-        });
+        };
+        try {
+          await adminApi.updateUserProfile(form.user_id, body);
+        } catch (updateErr) {
+          if (updateErr.status === 404) {
+            await adminApi.createUserProfile({ user_id: form.user_id, ...body });
+          } else {
+            throw updateErr;
+          }
+        }
         setNotice(`Đã cập nhật hồ sơ user #${form.user_id}.`);
       }
       setModalMode(null);
@@ -107,13 +131,27 @@ export default function UsersPage() {
   return (
     <>
       <div className="toolbar">
-        <input
-          type="search"
-          className="input search-input"
-          placeholder="Tìm theo ID, tên, email, SĐT..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="toolbar-group">
+          <div className="tabs">
+            {['ALL', 'PLAYER', 'OWNER', 'ADMIN'].map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`tab-btn ${roleFilter === r ? 'active' : ''}`}
+                onClick={() => setRoleFilter(r)}
+              >
+                {r === 'ALL' ? `Tất cả (${users.length})` : r}
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            className="input search-input"
+            placeholder="Tìm theo ID, tên, email, SĐT..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         <div className="toolbar-group">
           <button type="button" className="btn btn-outline" onClick={() => setShowRaw((v) => !v)}>
             {showRaw ? 'Ẩn JSON API' : 'Xem JSON API'}
@@ -132,7 +170,7 @@ export default function UsersPage() {
       {showRaw && rawResponse && (
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">Phản hồi thô từ GET /user-profiles</h3>
+            <h3 className="card-title">Phản hồi thô từ GET /users</h3>
           </div>
           <pre style={{ margin: 0, fontSize: 12, overflowX: 'auto', background: '#f8fafc', padding: 12, borderRadius: 8 }}>
             {JSON.stringify(rawResponse, null, 2)}
@@ -147,8 +185,9 @@ export default function UsersPage() {
               <tr>
                 <th>ID</th>
                 <th>Người dùng</th>
-                <th>Email</th>
-                <th>Số điện thoại</th>
+                <th>Vai trò</th>
+                <th>Liên hệ</th>
+                <th>Hoạt động</th>
                 <th>Ngày sinh</th>
                 <th>Thao tác</th>
               </tr>
@@ -156,19 +195,24 @@ export default function UsersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="empty-state">
-                    Đang tải hồ sơ người dùng...
+                  <td colSpan={7} className="empty-state">
+                    Đang tải danh sách người dùng...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="empty-state">
+                  <td colSpan={7} className="empty-state">
                     Không có dữ liệu người dùng.
                   </td>
                 </tr>
               ) : (
                 filtered.map((u, idx) => {
                   const uid = pick(u, ['user_id', 'player_user_id', 'id'], idx);
+                  const roles = Array.isArray(u.roles)
+                    ? u.roles
+                    : u.role
+                      ? [u.role]
+                      : [];
                   return (
                     <tr key={uid}>
                       <td>#{uid}</td>
@@ -184,11 +228,39 @@ export default function UsersPage() {
                               {String(u.user_name || 'U').charAt(0).toUpperCase()}
                             </div>
                           )}
-                          <strong>{u.user_name || `User #${uid}`}</strong>
+                          <div>
+                            <strong>{u.user_name || `User #${uid}`}</strong>
+                            {u.account_status && (
+                              <div style={{ fontSize: 12, color: '#64748b' }}>
+                                {u.account_status}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
-                      <td>{u.email || '—'}</td>
-                      <td>{u.phone_number || '—'}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                          {roles.length > 0 ? (
+                            roles.map((r) => <Badge key={r} status={r} />)
+                          ) : (
+                            <span>—</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{u.email || '—'}</div>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>
+                          {u.phone_number || '—'}
+                        </div>
+                      </td>
+                      <td style={{ fontSize: 13 }}>
+                        <div>{u.bookings_count ?? 0} đơn đặt</div>
+                        {(u.facilities_count ?? 0) > 0 && (
+                          <div style={{ color: '#047857', fontWeight: 600 }}>
+                            {u.facilities_count} cơ sở
+                          </div>
+                        )}
+                      </td>
                       <td>{u.date_of_birth ? String(u.date_of_birth).slice(0, 10) : '—'}</td>
                       <td>
                         <div className="actions-cell">
@@ -202,6 +274,7 @@ export default function UsersPage() {
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
+                            title="Xóa bản ghi user_profiles"
                             onClick={() => handleDelete(u)}
                           >
                             <Trash2 size={14} />

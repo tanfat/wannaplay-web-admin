@@ -25,8 +25,8 @@ export default function OwnerProfilesPage() {
     setError('');
     try {
       const [ownersRes, usersRes] = await Promise.allSettled([
-        adminApi.listOwnerProfiles(),
-        adminApi.listUserProfiles(),
+        adminApi.listUsers({ role: 'OWNER' }),
+        adminApi.listUsers(),
       ]);
       if (ownersRes.status === 'rejected') {
         throw ownersRes.reason;
@@ -57,7 +57,8 @@ export default function OwnerProfilesPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return owners.filter((o) => {
-      const st = String(o.business_registration_status || 'PENDING').toUpperCase();
+      const rawStatus = o.business_registration_status;
+      const st = rawStatus ? String(rawStatus).toUpperCase() : 'UNREGISTERED';
       if (statusFilter !== 'ALL' && st !== statusFilter) return false;
       if (!q) return true;
       const uid = String(pick(o, ['user_id', 'owner_user_id', 'owner_id', 'id'], ''));
@@ -66,6 +67,7 @@ export default function OwnerProfilesPage() {
         uid,
         o.user_name,
         o.email,
+        o.phone_number,
         user.user_name,
         user.email,
         user.phone_number,
@@ -86,7 +88,18 @@ export default function OwnerProfilesPage() {
     setNotice('');
     setError('');
     try {
-      await adminApi.updateOwnerProfile(uid, { business_registration_status: nextStatus });
+      const hasProfile =
+        owner.business_registration_status !== null &&
+        owner.business_registration_status !== undefined &&
+        owner.business_registration_status !== '';
+      if (!hasProfile) {
+        await adminApi.createOwnerProfile({
+          user_id: String(uid),
+          business_registration_status: nextStatus,
+        });
+      } else {
+        await adminApi.updateOwnerProfile(uid, { business_registration_status: nextStatus });
+      }
       setNotice(`Đã cập nhật hồ sơ chủ sân #${uid} thành ${nextStatus}.`);
       await loadData();
     } catch (err) {
@@ -97,7 +110,7 @@ export default function OwnerProfilesPage() {
   async function handleDelete(owner) {
     const uid = pick(owner, ['user_id', 'owner_user_id', 'owner_id', 'id']);
     if (!uid) return;
-    if (!window.confirm(`Xóa hồ sơ chủ sân #${uid}? Thao tác này không thể hoàn tác.`)) {
+    if (!window.confirm(`Xóa bản ghi owner_profiles của chủ sân #${uid}?`)) {
       return;
     }
     setNotice('');
@@ -115,7 +128,7 @@ export default function OwnerProfilesPage() {
     const uid = pick(owner, ['user_id', 'owner_user_id', 'owner_id', 'id']);
     if (!uid) return;
     try {
-      const res = await adminApi.getOwnerProfile(uid);
+      const res = await adminApi.getUser(uid);
       setDetailItem(res?.data || owner);
     } catch {
       setDetailItem(owner);
@@ -151,14 +164,20 @@ export default function OwnerProfilesPage() {
       <div className="toolbar">
         <div className="toolbar-group">
           <div className="tabs">
-            {['ALL', 'PENDING', 'APPROVED', 'REJECTED'].map((st) => (
+            {[
+              { id: 'ALL', label: `Tất cả (${owners.length})` },
+              { id: 'UNREGISTERED', label: 'Chưa tạo hồ sơ' },
+              { id: 'PENDING', label: 'PENDING' },
+              { id: 'APPROVED', label: 'APPROVED' },
+              { id: 'REJECTED', label: 'REJECTED' },
+            ].map((st) => (
               <button
-                key={st}
+                key={st.id}
                 type="button"
-                className={`tab-btn ${statusFilter === st ? 'active' : ''}`}
-                onClick={() => setStatusFilter(st)}
+                className={`tab-btn ${statusFilter === st.id ? 'active' : ''}`}
+                onClick={() => setStatusFilter(st.id)}
               >
-                {st === 'ALL' ? `Tất cả (${owners.length})` : st}
+                {st.label}
               </button>
             ))}
           </div>
@@ -188,7 +207,7 @@ export default function OwnerProfilesPage() {
       {showRaw && rawResponse && (
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">Phản hồi thô từ GET /owner-profiles</h3>
+            <h3 className="card-title">Phản hồi thô từ GET /users?role=OWNER</h3>
           </div>
           <pre style={{ margin: 0, fontSize: 12, overflowX: 'auto', background: '#f8fafc', padding: 12, borderRadius: 8 }}>
             {JSON.stringify(rawResponse, null, 2)}
@@ -204,6 +223,7 @@ export default function OwnerProfilesPage() {
                 <th>User ID</th>
                 <th>Chủ sân</th>
                 <th>Liên hệ</th>
+                <th>Cơ sở</th>
                 <th>Trạng thái đăng ký</th>
                 <th>Cập nhật</th>
                 <th>Thao tác</th>
@@ -212,35 +232,66 @@ export default function OwnerProfilesPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="empty-state">
-                    Đang tải danh sách hồ sơ chủ sân...
+                  <td colSpan={7} className="empty-state">
+                    Đang tải danh sách chủ sân...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="empty-state">
-                    Không có hồ sơ chủ sân nào phù hợp.
+                  <td colSpan={7} className="empty-state">
+                    Không có chủ sân nào phù hợp.
                   </td>
                 </tr>
               ) : (
                 filtered.map((o, idx) => {
                   const uid = String(pick(o, ['user_id', 'owner_user_id', 'owner_id', 'id'], idx));
                   const user = usersMap.get(uid) || {};
-                  const status = String(o.business_registration_status || 'PENDING').toUpperCase();
+                  const hasProfile =
+                    o.business_registration_status !== null &&
+                    o.business_registration_status !== undefined &&
+                    o.business_registration_status !== '';
+                  const status = hasProfile
+                    ? String(o.business_registration_status).toUpperCase()
+                    : 'UNREGISTERED';
+                  const facilitiesCount = o.facilities_count ?? 0;
                   return (
                     <tr key={uid}>
                       <td>#{uid}</td>
                       <td>
-                        <strong>{pick(o, ['user_name'], user.user_name || 'Chưa rõ tên')}</strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {o.avatar_url ? (
+                            <img src={o.avatar_url} alt="" className="thumb" />
+                          ) : (
+                            <div
+                              className="thumb"
+                              style={{ display: 'grid', placeItems: 'center', fontWeight: 700 }}
+                            >
+                              {String(o.user_name || user.user_name || 'O').charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <strong>{pick(o, ['user_name'], user.user_name || 'Chưa rõ tên')}</strong>
+                            {o.account_status && (
+                              <div style={{ fontSize: 12, color: '#64748b' }}>
+                                {o.account_status}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td>
                         <div>{pick(o, ['email'], user.email || '—')}</div>
                         <div style={{ fontSize: 12, color: '#64748b' }}>
-                          {pick(o, ['phone_number'], user.phone_number || '')}
+                          {pick(o, ['phone_number'], user.phone_number || '—')}
                         </div>
                       </td>
+                      <td>{facilitiesCount} cơ sở</td>
                       <td>
-                        <Badge status={status} />
+                        {hasProfile ? (
+                          <Badge status={status} />
+                        ) : (
+                          <Badge status="PENDING">CHƯA DUYỆT</Badge>
+                        )}
                       </td>
                       <td>{formatDateTimeVN(pick(o, ['updated_at', 'created_at']))}</td>
                       <td>
@@ -270,13 +321,16 @@ export default function OwnerProfilesPage() {
                               <XCircle size={14} /> Từ chối
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleDelete(o)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {hasProfile && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              title="Xóa bản ghi owner_profiles"
+                              onClick={() => handleDelete(o)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
